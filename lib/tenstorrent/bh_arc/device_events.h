@@ -140,6 +140,7 @@ struct event_ring {
  *
  * @retval 0 on success, including a dropped record.
  * @retval -EINVAL if @p type is not a firmware type.
+ * @retval -ENODEV if device events are disabled in the firmware table.
  */
 int event_ring_append(uint16_t type, uint16_t source, uint32_t cause, const uint32_t data[3]);
 
@@ -151,6 +152,7 @@ int event_ring_append(uint16_t type, uint16_t source, uint32_t cause, const uint
  *
  * @retval 0 on success.
  * @retval -EINVAL if @p type is not a firmware type.
+ * @retval -ENODEV if device events are disabled in the firmware table.
  */
 int event_ring_append_no_doorbell(uint16_t type, uint16_t source, uint32_t cause,
 				  const uint32_t data[3]);

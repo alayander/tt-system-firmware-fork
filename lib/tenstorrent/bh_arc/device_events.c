@@ -10,6 +10,7 @@
 #include <tenstorrent/msgqueue.h>
 #include <tenstorrent/smc_msg.h>
 #include <tenstorrent/sys_init_defines.h>
+#include <zephyr/drivers/misc/bh_fwtable.h>
 #include <zephyr/init.h>
 #include <zephyr/irq.h>
 #include <zephyr/kernel.h>
@@ -39,6 +40,11 @@ static struct event_ring ring = {
 
 /* Serializes appends; callers may be ISRs. */
 static struct k_spinlock event_lock;
+
+/* Set at init from the firmware table's feature_enable.device_events_en. */
+static bool events_enabled;
+
+static const struct device *const fwtable_dev = DEVICE_DT_GET(DT_NODELABEL(fwtable));
 
 void event_doorbell(void)
 {
@@ -81,6 +87,10 @@ int event_ring_append_no_doorbell(uint16_t type, uint16_t source, uint32_t cause
 {
 	k_spinlock_key_t key;
 
+	if (!events_enabled) {
+		return -ENODEV;
+	}
+
 	if (type > EVENT_TYPE_FW_MAX) {
 		return -EINVAL;
 	}
@@ -114,6 +124,10 @@ static uint8_t test_event_record_handler(const struct test_event_record_submsg *
 {
 	uint32_t data[3] = {rqst->data[0], rqst->data[1], 0};
 	uint32_t wptr = ring.wptr;
+
+	if (!events_enabled) {
+		return ENOTSUP;
+	}
 
 	if (rqst->type != EVENT_TYPE_TEST) {
 		return EINVAL;
@@ -272,6 +286,16 @@ static void pmm_init(void)
 
 static int device_events_init(void)
 {
+	/*
+	 * Disabled: publish no ring and leave PMM alone, as firmware without events would.
+	 * Events also need NOC translation, which the doorbell and tile forwarding use.
+	 */
+	events_enabled = tt_bh_fwtable_get_fw_table(fwtable_dev)->feature_enable.device_events_en &&
+			 IsNocTranslationEnabled();
+	if (!events_enabled) {
+		return 0;
+	}
+
 	UpdateTelemetryEventRing((uint32_t)&ring);
 	pmm_init();
 	return 0;

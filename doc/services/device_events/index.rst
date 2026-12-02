@@ -22,7 +22,9 @@ Event ring
 
 Telemetry tag ``TAG_EVENT_RING_ADDR`` (86) holds the CSM address of the ring: a 32-byte
 header followed by ``num_entries`` records. A missing tag, or a value of 0, means the
-firmware does not publish events.
+firmware does not publish events. Firmware publishes no ring when device events are
+disabled in the firmware table (``feature_enable.device_events_en``) or NOC translation is
+not active.
 
 .. list-table:: Header
    :header-rows: 1
