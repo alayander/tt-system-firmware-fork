@@ -263,7 +263,8 @@ static void pmm_work_handler(struct k_work *work)
 
 static K_WORK_DEFINE(pmm_work, pmm_work_handler);
 
-static void pmm_isr(const void *arg)
+/* Only hooked up on ARC; other targets (native_sim) have no PMM interrupt. */
+static __maybe_unused void pmm_isr(const void *arg)
 {
 	ARG_UNUSED(arg);
 	irq_disable(PMM_IRQ_URGENT);
@@ -279,8 +280,10 @@ static void pmm_init(void)
 	WriteReg(PMM_FLG0_CNT_IRQ_PRIO, PMM_IRQ_TOTAL);
 	WriteReg(PMM_FLG0_CNT_IRQ_MASK, 0xFF);
 	WriteReg(PMM_FLG0_CNT_IRQ, 0x1FF);
-	IRQ_CONNECT(PMM_IRQ_URGENT, 0, pmm_isr, PMM_IRQ_URGENT, 0);
+#if CONFIG_ARC
+	IRQ_CONNECT(PMM_IRQ_URGENT, 0, pmm_isr, NULL, 0);
 	irq_enable(PMM_IRQ_URGENT);
+#endif
 	WriteReg(PMM_IRQ_EN, BIT(0) | BIT(1));
 }
 
